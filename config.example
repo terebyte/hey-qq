@@ -6,9 +6,25 @@
 # 모델: haiku | sonnet | opus 또는 전체 모델 ID. 한 번만 바꾸려면 hey -m sonnet <질문>
 HEY_MODEL=haiku
 
-# 1: MCP 서버·도구·스킬을 빼고 실행 (약 3초)
-# 0: 평소 Claude Code 설정을 그대로 불러옴 (약 7초, 출력에 마크다운이 섞일 수 있음)
+# 인증 방식
+#   login : claude 에 로그인한 구독(Pro, Max 등)으로 부른다. 환경에 ANTHROPIC_API_KEY 가 있어도 쓰지 않는다
+#   apikey: Anthropic API 키로 부른다. 쓴 만큼 API 요금이 나간다 (hey ctx 의 누적 금액)
+HEY_AUTH=login
+
+# apikey 일 때 키를 꺼내는 명령. 비워 두면 환경 변수 ANTHROPIC_API_KEY 를 쓴다.
+# 키 자체를 이 파일에 적지 않는다. 예:
+#   HEY_API_KEY_CMD='security find-generic-password -w -s anthropic-api-key'   # macOS 키체인
+#   HEY_API_KEY_CMD='op read op://Private/Anthropic/credential'                # 1Password
+HEY_API_KEY_CMD=
+
+# 1: hey 전용 프롬프트만 쓰고 가볍게 실행 (약 3초)
+# 0: 평소 Claude Code 설정(CLAUDE.md 등)을 불러온 뒤 hey 프롬프트를 덧붙임 (더 느림)
+# 어느 쪽이든 도구와 MCP 서버는 빼고 부른다. 답만 하고 명령을 실행하거나 메일을 보내지 않는다.
 HEY_LIGHT=1
+
+# 명령 이름 (답하기, 명령어 받기). 새 창부터 적용. 같은 이름의 프로그램이 있으면 바꾸거나,
+# 그 프로그램은 `command hey` 처럼 불러 쓴다. 예: HEY_NAMES=(ask cmd)
+HEY_NAMES=(hey qq)
 
 # 직전 명령어 출력 기록. 0 이면 기록하지 않는다 (새 창부터 적용). 이 창만 끄기: HEY_RECORD=0 zsh
 HEY_RECORD=1
@@ -22,7 +38,7 @@ HEY_IDLE_MIN=30
 # 출력을 보내지 않을 명령어 패턴 (zsh glob). 앞에 공백을 붙여 실행한 명령어도 보내지 않는다.
 HEY_IGNORE=('*.env*' '*secret*' '*token*' '*password*' '*credential*' 'aws configure*' 'op *' 'pass *' 'gpg *')
 
-# claude 를 부를 때만 얹을 환경 변수. 비밀값은 여기 말고 ~/.zshrc.local 에 둔다.
+# claude 를 부를 때만 얹을 환경 변수. 비밀값은 여기 말고 ~/.zshrc.local 에 둔다. API 키는 HEY_AUTH 로.
 # HEY_ENV=(ANTHROPIC_BASE_URL=https://...)
 
 # 시스템 프롬프트를 바꾸려면 주석을 풀고 고친다. 새 맥락부터 적용된다 (hey new).

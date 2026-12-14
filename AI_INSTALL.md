@@ -23,7 +23,16 @@ ls -l "${ZDOTDIR:-$HOME}/.zshrc"
 - zsh 가 없거나 기본 셸이 zsh 가 아니면 사용자에게 알리고, 계속할지 묻습니다. hey-qq 는 zsh 에서만 동작합니다.
 - `jq` 가 없으면 설치 명령(macOS `brew install jq`, Debian/Ubuntu `sudo apt install jq`, Fedora `sudo dnf install jq`)을 보여 주고 동의를 받아 설치합니다.
 - `python3`, `perl` 이 없으면 직전 명령어 출력을 보내는 기능이 꺼진다고 알리고, 설치할지 묻습니다.
-- `claude` 가 있어도 로그인이 안 되어 있을 수 있습니다. `claude -p --output-format json "ok" </dev/null | jq -r '.api_error // "ok"'` 가 `no_credential` 이면 사용자에게 `claude` 를 실행해 `/login` 하라고 안내합니다.
+- `claude` 가 없으면 https://claude.com/claude-code 에서 설치하도록 안내합니다. 구독 로그인이든 API 키든 `claude` 는 있어야 합니다.
+- `hey`, `qq` 라는 프로그램이 이미 있으면(`command -v hey`, 예: HTTP 부하 테스트 도구 rakyll/hey) 알리고, 명령 이름을 바꿀지 묻습니다. 바꾸면 설정의 `HEY_NAMES=(새이름1 새이름2)` 에 적습니다.
+
+### 인증 방식 고르기
+
+사용자에게 묻습니다: **Claude 구독 로그인**(기본) 또는 **Anthropic API 키**(쓴 만큼 과금).
+
+- 구독 로그인: `env -u ANTHROPIC_API_KEY claude -p --output-format json "ok" </dev/null | jq -r '.api_error // "ok"'` 가 `no_credential` 이면 사용자에게 `claude` 를 실행해 `/login` 하라고 안내합니다. 설정은 `HEY_AUTH=login`(기본값).
+- API 키: 설정에 `HEY_AUTH=apikey` 를 적습니다. 키는 설정 파일에 적지 않습니다. 사용자가 이미 `ANTHROPIC_API_KEY` 를 셸 설정(예: `~/.zshrc.local`)에서 export 하고 있으면 그대로 쓰고, 아니면 키체인·1Password 같은 곳에서 꺼내는 명령을 `HEY_API_KEY_CMD` 에 적자고 제안합니다. 사용자에게 키 값을 대화에 붙여 넣으라고 하지 않습니다.
+- 설치 스크립트를 쓰면 `--auth=login` 또는 `--auth=apikey` 로 넘깁니다.
 
 ## 2. dotfiles 관리 방식 판별
 
@@ -46,7 +55,7 @@ ls -l "${ZDOTDIR:-$HOME}/.zshrc"
 ### 3-A. 설치 스크립트
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/terebyte/hey-qq/main/install.sh | sh -s -- --yes
+curl -fsSL https://raw.githubusercontent.com/terebyte/hey-qq/main/install.sh | sh -s -- --yes --auth=login   # 또는 --auth=apikey
 ```
 
 스크립트는 `~/.local/share/hey-qq` 에 파일을 복사하고, `~/.config/hey/config` 가 없으면 만들고, zshrc 맨 위에 아래 블록을 넣습니다. 원본 zshrc 는 `~/.local/share/hey-qq/backup/` 에 남깁니다.
@@ -117,7 +126,8 @@ zsh -ic 'hey 1+1 은?' </dev/null
 ## 5. 사용자에게 알릴 것
 
 - 새 터미널 창을 열어야 합니다. 직전 명령어 출력을 같이 보내는 기능은 새 창부터 켜집니다.
-- 쓰는 법: `hey <질문>`, `qq <질문>`, `hey ctx`, `hey new`, `hey config`, `hey help`.
+- 쓰는 법: `hey <질문>`, `qq <질문>`, `hey ctx`, `hey new`, `hey config`, `hey help` (이름을 바꿨으면 그 이름으로).
+- 인증 방식과 바꾸는 법(`hey config` 의 `HEY_AUTH`). API 키면 쓴 만큼 과금되고 `hey ctx` 에 누적 금액이 나옵니다.
 - 질문과 함께 직전 명령어의 출력이 Anthropic 으로 갑니다. 빼려면 명령어 앞에 공백을 붙여 실행하거나 `HEY_IGNORE` 에 패턴을 넣습니다.
 - 새 창의 프롬프트나 터미널 연동이 이상하면 설정에 `HEY_RECORD=0` 을 넣으면 기록 없이 씁니다.
 - 바꾼 파일 목록과, 사용자가 직접 해야 할 일(`chezmoi apply`, 커밋 등).

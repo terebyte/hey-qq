@@ -7,6 +7,7 @@
 # 하는 일
 #   1. hey.zsh · rec.py 를 설치 폴더(기본 ~/.local/share/hey-qq)에 복사한다
 #   2. ~/.config/hey/config 가 없으면 기본 설정을 만든다 (있으면 그대로 둔다)
+#      이때 인증 방식을 묻는다: Claude 구독 로그인(기본) 또는 API 키
 #   3. zshrc 맨 위에 불러오는 줄을 넣는다
 #      - 일반 파일이면 바로 넣는다
 #      - chezmoi 로 관리하면 chezmoi 소스 파일에 넣을지 묻는다 (chezmoi apply 는 하지 않음)
@@ -16,6 +17,7 @@
 # 옵션
 #   --no-rc   zshrc 를 고치지 않고 넣을 줄만 보여 준다
 #   --yes     묻지 않고 진행한다
+#   --auth=login|apikey   인증 방식 (새 설정을 만들 때만 적용)
 # 환경 변수
 #   HEY_QQ_DIR   설치 폴더          HEY_QQ_REPO  GitHub 저장소 (기본 terebyte/hey-qq)
 #   HEY_QQ_REF   브랜치나 태그 (기본 main)
@@ -34,10 +36,11 @@ say()  { printf '%s\n' "$*"; }
 warn() { printf '  ! %s\n' "$*" >&2; }
 die()  { printf 'hey-qq 설치 실패: %s\n' "$*" >&2; exit 1; }
 
-EDIT_RC=1 YES=0
+EDIT_RC=1 YES=0 AUTH=
 for a in "$@"; do
   case $a in
     --no-rc) EDIT_RC=0 ;;
+    --auth=login|--auth=apikey) AUTH=${a#--auth=} ;;
     --yes|-y) YES=1 ;;
     -h|--help) sed -n '2,24p' "$0" 2>/dev/null | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "모르는 옵션: $a" ;;
@@ -92,15 +95,32 @@ if [ -e "$CONF" ]; then
 else
   mkdir -p "$(dirname "$CONF")" && cp "$DIR/config.example" "$CONF"
   say "설정: $CONF (새로 만듦)"
+  if [ -z "$AUTH" ] && [ "$YES" = 0 ] && ( : </dev/tty ) 2>/dev/null; then
+    printf '인증 방식: 1) Claude 구독 로그인 (기본)  2) Anthropic API 키 (쓴 만큼 과금) [1/2] ' >/dev/tty
+    read -r ans </dev/tty || ans=
+    case $ans in 2) AUTH=apikey ;; *) AUTH=login ;; esac
+  fi
+  if [ "$AUTH" = apikey ]; then
+    sed 's/^HEY_AUTH=login$/HEY_AUTH=apikey/' "$CONF" >"$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+  fi
+fi
+if grep -q '^HEY_AUTH=apikey' "$CONF" 2>/dev/null; then
+  say "인증: API 키. ANTHROPIC_API_KEY 를 export 하거나 설정의 HEY_API_KEY_CMD 를 채우세요 (키를 설정 파일에 직접 적지 마세요)."
+else
+  say "인증: Claude 구독 로그인 (바꾸려면 hey config 의 HEY_AUTH)"
 fi
 
 # ── 3. 필요한 프로그램 ───────────────────────────────────────
 missing=
 command -v zsh >/dev/null 2>&1 || { warn "zsh 가 없습니다. hey/qq 는 zsh 에서만 동작합니다."; missing=1; }
-command -v claude >/dev/null 2>&1 || { warn "claude 가 없습니다: https://claude.com/claude-code 에서 설치한 뒤 claude 를 한 번 실행해 로그인하세요."; missing=1; }
+command -v claude >/dev/null 2>&1 || { warn "claude 가 없습니다: https://claude.com/claude-code 에서 설치하세요. 구독 로그인으로 쓰려면 claude 를 한 번 실행해 로그인하세요."; missing=1; }
 command -v jq >/dev/null 2>&1 || { warn "jq 가 없습니다: brew install jq (Linux: sudo apt install jq)"; missing=1; }
 command -v python3 >/dev/null 2>&1 || { warn "python3 가 없습니다: 직전 명령어 출력을 같이 보내는 기능이 꺼집니다."; missing=1; }
 command -v perl >/dev/null 2>&1 || { warn "perl 이 없습니다: 직전 명령어 출력을 같이 보내는 기능이 꺼집니다."; missing=1; }
+for n in hey qq; do
+  p=$(command -v "$n" 2>/dev/null) || continue
+  case $p in /*) warn "이미 $n 프로그램이 있습니다 ($p). hey-qq 가 이 이름을 가립니다. 설정의 HEY_NAMES 로 이름을 바꾸거나, 원래 프로그램은 command $n 으로 부르세요." ;; esac
+done
 case ${SHELL:-} in */zsh) ;; *) warn "기본 셸이 zsh 가 아닙니다 (${SHELL:-?}). chsh -s \"\$(command -v zsh)\" 로 바꿀 수 있습니다." ;; esac
 
 # ── 4. zshrc ─────────────────────────────────────────────────
